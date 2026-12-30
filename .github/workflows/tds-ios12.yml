@@ -1,7 +1,6 @@
 name: tds-car-kit-ios12
 on:
-  push:
-  workflow_dispatch:
+  workflow_dispatch:   # manual only — build locally on a Mac with tds-car-kit-ios12/tools/package_ipa.sh
 jobs:
   fork-core:
     runs-on: ubuntu-latest
