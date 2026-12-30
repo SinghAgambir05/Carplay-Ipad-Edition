@@ -1,0 +1,8 @@
+.local/
+Identity/certificate.p7b
+Identity/leaf.cer
+Identity/private.x963
+TDSCarKitReceiver.xcodeproj/
+build/
+*.ipa
+.DS_Store

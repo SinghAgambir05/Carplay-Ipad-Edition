@@ -1,0 +1,29 @@
+name: tds-car-kit-ios12
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  fork-core:
+    runs-on: ubuntu-latest
+    container: swift:5.10-jammy
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y libssl-dev
+      - name: Verify the CryptoKit shim against tds-car-kit's real Core
+        run: sh tds-car-kit-ios12/Tests/linux/run.sh
+  fork-app:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_16.4.app   # Xcode 26 breaks iOS 12 launch
+      - name: Generate project and build unsigned .ipa
+        working-directory: tds-car-kit-ios12
+        run: |
+          gem install xcodeproj --no-document
+          ruby generate_project.rb
+          bash tools/package_ipa.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TDSCarKit-ios12-unsigned-ipa
+          path: tds-car-kit-ios12/build/TDSCarKit.ipa
+          if-no-files-found: error
