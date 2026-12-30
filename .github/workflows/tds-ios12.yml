@@ -15,7 +15,7 @@ jobs:
       - name: Verify the CryptoKit shim against tds-car-kit's real Core
         run: sh tds-car-kit-ios12/Tests/linux/run.sh
   fork-app:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s /Applications/Xcode_16.4.app   # Xcode 26 breaks iOS 12 launch
