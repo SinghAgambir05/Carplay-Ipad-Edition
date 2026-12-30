@@ -11,3 +11,7 @@ DerivedData/
 *.ipa
 *.xcarchive
 .DS_Store
+
+# Keep the published unsigned build (release creation is unavailable for this session).
+!dist/
+!dist/*.ipa
