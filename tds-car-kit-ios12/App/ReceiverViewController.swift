@@ -2,29 +2,49 @@
 // Minimal iOS 12 receiver UI for the backported TDS Car Kit engine. Replaces the original iPhone-companion
 // view controller (which used iOS 13-16-only UIKit: UIScene, UIButton.Configuration, UIMenu, SF Symbols,
 // sheet presentation). The streaming engine (NativeReceiver and below) is tds-car-kit's, unchanged.
-import AVFoundation
 import Network
 import UIKit
+
+private let tdsCharcoal = UIColor(red: 0x11/255.0, green: 0x13/255.0, blue: 0x18/255.0, alpha: 1)
+private let tdsCyan = UIColor(red: 0.20, green: 0.84, blue: 0.95, alpha: 1)
+
+private func tdsLabel(_ text: String = "", size: CGFloat, weight: UIFont.Weight = .regular,
+                      color: UIColor = UIColor(white: 0.96, alpha: 1)) -> UILabel {
+    let label = UILabel()
+    label.text = text
+    label.textColor = color
+    label.numberOfLines = 0
+    label.font = .systemFont(ofSize: size, weight: weight)
+    return label
+}
+
+private func tdsButton(_ title: String, filled: Bool = false) -> UIButton {
+    let b = UIButton(type: .system)
+    b.setTitle(title, for: .normal)
+    b.titleLabel?.font = .systemFont(ofSize: 18, weight: .semibold)
+    b.backgroundColor = filled ? tdsCyan : UIColor(white: 1, alpha: 0.10)
+    b.setTitleColor(filled ? tdsCharcoal : .white, for: .normal)
+    b.layer.cornerRadius = 10
+    b.heightAnchor.constraint(equalToConstant: 50).isActive = true
+    return b
+}
 
 final class ReceiverViewController: UIViewController {
     private let receiver = NativeReceiver()
     private let videoSurface = H264Surface()
     private var identity: AccessoryIdentity?
-    private var directMode = DirectH264Listener()
+    private let directMode = DirectH264Listener()
     private var running = false
     private var displayedVideo = false
 
-    private let statusLabel = make(size: 20, weight: .semibold)
-    private let addressLabel = make(size: 15, color: UIColor(white: 0.68, alpha: 1))
-    private let logLabel = make(size: 12, color: UIColor(white: 0.6, alpha: 1))
+    private let statusLabel = tdsLabel(size: 20, weight: .semibold)
+    private let addressLabel = tdsLabel(size: 15, color: UIColor(white: 0.68, alpha: 1))
+    private let logLabel = tdsLabel(size: 12, color: UIColor(white: 0.6, alpha: 1))
     private let resolution = UISegmentedControl(items: ["1280×720", "1024×600"])
     private let directSwitch = UISwitch()
-    private let startButton = button("Start CarPlay display", filled: true)
-    private let fullscreenButton = button("Full screen")
+    private let startButton = tdsButton("Start CarPlay display", filled: true)
+    private let fullscreenButton = tdsButton("Full screen")
     private var logLines: [String] = []
-
-    private static let charcoal = UIColor(red: 0x11/255, green: 0x13/255, blue: 0x18/255, alpha: 1)
-    private static let cyan = UIColor(red: 0.20, green: 0.84, blue: 0.95, alpha: 1)
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -32,7 +52,7 @@ final class ReceiverViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = Self.charcoal
+        view.backgroundColor = tdsCharcoal
         videoSurface.backgroundColor = .black
         videoSurface.isHidden = true
         videoSurface.onTouch = { [weak self] point, down in
@@ -49,24 +69,24 @@ final class ReceiverViewController: UIViewController {
         directMode.onLog = { [weak self] in self?.log($0) }
 
         resolution.selectedSegmentIndex = 0
-        resolution.tintColor = Self.cyan
-        directSwitch.onTintColor = Self.cyan
+        resolution.tintColor = tdsCyan
+        directSwitch.onTintColor = tdsCyan
         directSwitch.addTarget(self, action: #selector(toggleDirect), for: .valueChanged)
         startButton.addTarget(self, action: #selector(toggleStart), for: .touchUpInside)
         fullscreenButton.addTarget(self, action: #selector(enterFullscreen), for: .touchUpInside)
         fullscreenButton.isHidden = true
 
-        let directRow = UIStackView(arrangedSubviews: [make("Direct TCP H.264 test (no pairing)", size: 15), directSwitch])
+        let directRow = UIStackView(arrangedSubviews: [tdsLabel("Direct TCP H.264 test (no pairing)", size: 15), directSwitch])
         directRow.alignment = .center
         let panel = UIStackView(arrangedSubviews: [
-            make("TDS Car Kit — iPad receiver", size: 30, weight: .bold),
+            tdsLabel("TDS Car Kit — iPad receiver", size: 30, weight: .bold),
             statusLabel, addressLabel, resolution, directRow, startButton, fullscreenButton, logLabel])
         panel.axis = .vertical
         panel.spacing = 14
         panel.translatesAutoresizingMaskIntoConstraints = false
+        videoSurface.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(videoSurface)
         view.addSubview(panel)
-        videoSurface.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             panel.centerYAnchor.constraint(equalTo: view.centerYAnchor),
             panel.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 32),
@@ -97,9 +117,7 @@ final class ReceiverViewController: UIViewController {
         startButton.setTitle(directSwitch.isOn ? "Start test listener" : "Start CarPlay display", for: .normal)
     }
 
-    @objc private func toggleStart() {
-        running ? stop() : start()
-    }
+    @objc private func toggleStart() { running ? stop() : start() }
 
     private func start() {
         let (width, height) = resolution.selectedSegmentIndex == 0 ? (1280, 720) : (1024, 600)
@@ -176,7 +194,6 @@ final class ReceiverViewController: UIViewController {
     @objc private func leaveFullscreen() {
         videoSurface.gestureRecognizers?.forEach(videoSurface.removeGestureRecognizer)
         view.sendSubviewToBack(videoSurface)
-        if displayedVideo { videoSurface.isHidden = false }
     }
 
     private func ipAddress() -> String { ReceiverConfiguration.localIPv4Addresses().first ?? "this iPad" }
@@ -188,27 +205,6 @@ final class ReceiverViewController: UIViewController {
             self.logLabel.text = self.logLines.joined(separator: "\n")
         }
     }
-
-    private static func make(_ text: String = "", size: CGFloat, weight: UIFont.Weight = .regular, color: UIColor = UIColor(white: 0.96, alpha: 1)) -> UILabel {
-        let label = UILabel()
-        label.text = text
-        label.textColor = color
-        label.numberOfLines = 0
-        label.font = .systemFont(ofSize: size, weight: weight)
-        return label
-    }
-    private func make(_ text: String, size: CGFloat, weight: UIFont.Weight = .regular) -> UILabel { Self.make(text, size: size, weight: weight) }
-    private static func button(_ title: String, filled: Bool = false) -> UIButton {
-        let b = UIButton(type: .system)
-        b.setTitle(title, for: .normal)
-        b.titleLabel?.font = .systemFont(ofSize: 18, weight: .semibold)
-        b.backgroundColor = filled ? cyan : UIColor(white: 1, alpha: 0.10)
-        b.setTitleColor(filled ? charcoal : .white, for: .normal)
-        b.layer.cornerRadius = 10
-        b.heightAnchor.constraint(equalToConstant: 50).isActive = true
-        return b
-    }
-    private func button(_ t: String, filled: Bool = false) -> UIButton { Self.button(t, filled: filled) }
 }
 
 /// Direct TCP H.264 test input: accepts a raw Annex-B byte stream and emits whole access units, split on the
@@ -233,9 +229,10 @@ final class DirectH264Listener {
         }
         self.listener = listener
         listener.newConnectionHandler = { [weak self] connection in
-            self?.buffer = Data()
-            connection.start(queue: self!.queue)
-            self?.read(connection)
+            guard let self = self else { connection.cancel(); return }
+            self.buffer = Data()
+            connection.start(queue: self.queue)
+            self.read(connection)
         }
         listener.start(queue: queue)
     }
@@ -251,7 +248,10 @@ final class DirectH264Listener {
             guard let self = self else { return }
             if let data = data, !data.isEmpty {
                 self.buffer.append(data)
-                while let range = self.buffer.range(of: DirectH264Listener.marker, in: self.buffer.index(self.buffer.startIndex, offsetBy: 1)..<self.buffer.endIndex) {
+                let marker = DirectH264Listener.marker
+                while self.buffer.count > 1 {
+                    let from = self.buffer.index(self.buffer.startIndex, offsetBy: 1)
+                    guard let range = self.buffer.range(of: marker, in: from..<self.buffer.endIndex) else { break }
                     self.onUnit?(Data(self.buffer[self.buffer.startIndex..<range.lowerBound]))
                     self.buffer = Data(self.buffer[range.lowerBound...])
                 }
