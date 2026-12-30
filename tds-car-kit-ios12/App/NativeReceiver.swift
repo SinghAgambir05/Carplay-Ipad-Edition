@@ -13,6 +13,7 @@ final class NativeReceiver {
     private var airPlayIdentity: AirPlayCredentials?
     // NetService must be published/stopped on a thread with a run loop (main).
     private var discoveryService: NetService?
+    private var airplayService: NetService?
     var onLog: ((String) -> Void)?
     var onListening: ((UInt16) -> Void)?
     var onControlConnected: (() -> Void)?
@@ -44,15 +45,6 @@ final class NativeReceiver {
         let generation = self.generation
         do {
             let candidate = try NWListener(using: .tcp, on: port.flatMap(NWEndpoint.Port.init(rawValue:)) ?? .any)
-            if let airPlayIdentity {
-                let features = CarPlayInfo.features(audio: configuration.audioEnabled)
-                let txt: [String: String] = ["deviceid": configuration.deviceID,
-                    "features": String(format: "0x%x,0x%x", UInt32(truncatingIfNeeded: features), UInt32(truncatingIfNeeded: features >> 32)),
-                    "flags": "0x4", "model": "TDSCarKit1,1", "srcvers": "509.11", "protovers": "1.1",
-                    "pi": airPlayIdentity.identifier, "pk": airPlayIdentity.signingKey.publicKey.rawRepresentation.map { String(format: "%02x", $0) }.joined()]
-                candidate.service = NWListener.Service(name: configuration.name, type: "_airplay._tcp", txtRecord: NWTXTRecord(txt))
-                candidate.serviceRegistrationUpdateHandler = { [weak self] change in self?.log("Bonjour registration: \(change)") }
-            }
             listener = candidate
             candidate.stateUpdateHandler = { [weak self, weak candidate] state in
                 guard let self, let candidate, self.generation == generation, self.listener === candidate else { return }
@@ -60,16 +52,27 @@ final class NativeReceiver {
                 case .ready:
                     guard let actualPort = candidate.port?.rawValue else { self.fail("Listener did not receive a port"); return }
                     self.log("Native RTSP listener ready on port \(actualPort)")
-                    let advertiseDiscovery = self.airPlayIdentity != nil
+                    let identityForAd = self.airPlayIdentity
                     DispatchQueue.main.async { [weak self] in
                         guard let self else { return }
-                        if advertiseDiscovery {
+                        if let airPlayIdentity = identityForAd {
+                            // iOS 12 advertises _airplay._tcp via NetService; NWListener.Service/NWTXTRecord need iOS 13.
+                            let features = CarPlayInfo.features(audio: configuration.audioEnabled)
+                            let txt: [String: Data] = [
+                                "deviceid": Data(configuration.deviceID.utf8),
+                                "features": Data(String(format: "0x%x,0x%x", UInt32(truncatingIfNeeded: features), UInt32(truncatingIfNeeded: features >> 32)).utf8),
+                                "flags": Data("0x4".utf8), "model": Data("TDSCarKit1,1".utf8), "srcvers": Data("509.11".utf8),
+                                "protovers": Data("1.1".utf8), "pi": Data(airPlayIdentity.identifier.utf8),
+                                "pk": Data(airPlayIdentity.signingKey.publicKey.rawRepresentation.map { String(format: "%02x", $0) }.joined().utf8)]
+                            let airplay = NetService(domain: "local.", type: "_airplay._tcp", name: configuration.name, port: Int32(actualPort))
+                            airplay.setTXTRecord(NetService.data(fromTXTRecord: txt))
+                            self.airplayService?.stop(); self.airplayService = airplay; airplay.publish()
                             let service = NetService(domain: "local.", type: ReceiverConfiguration.discoveryType,
                                 name: configuration.name, port: Int32(actualPort))
                             service.setTXTRecord(NetService.data(fromTXTRecord: [
                                 "app": Data("TDSCarKit".utf8), "deviceid": Data(configuration.deviceID.utf8)]))
                             self.discoveryService?.stop(); self.discoveryService = service; service.publish()
-                            self.onLog?("Publishing \(configuration.name) on \(ReceiverConfiguration.discoveryType)")
+                            self.onLog?("Publishing \(configuration.name) on _airplay._tcp and \(ReceiverConfiguration.discoveryType)")
                         }
                         self.onListening?(actualPort)
                     }
@@ -120,7 +123,7 @@ final class NativeReceiver {
         queue.async { [weak self] in self?.sessions.values.first(where: { $0.media != nil })?.media?.touch(x: x, y: y, down: down) }
     }
     private func stopOnQueue() {
-        DispatchQueue.main.async { [weak self] in self?.discoveryService?.stop(); self?.discoveryService = nil }
+        DispatchQueue.main.async { [weak self] in self?.discoveryService?.stop(); self?.discoveryService = nil; self?.airplayService?.stop(); self?.airplayService = nil }
         generation = UUID(); listener?.cancel(); listener = nil
         for connection in connections.values { connection.cancel() }
         connections.removeAll()
