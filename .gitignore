@@ -1,0 +1,13 @@
+# Accessory authentication material — never commit private keys or certificates.
+.local/
+CarLinkPad/Identity/certificate.p7b
+CarLinkPad/Identity/leaf.cer
+CarLinkPad/Identity/private.x963
+
+# Generated and build output.
+CarLinkPad.xcodeproj/
+build/
+DerivedData/
+*.ipa
+*.xcarchive
+.DS_Store

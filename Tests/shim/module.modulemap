@@ -1,0 +1,2 @@
+module CommonCrypto [system] { header "CommonCrypto.h" link "crypto" export * }
+module CoreGraphics [system] { header "empty.h" export * }
