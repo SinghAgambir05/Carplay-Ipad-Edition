@@ -2,6 +2,9 @@ name: tds-car-kit-ios12
 on:
   push:
   workflow_dispatch:
+concurrency:
+  group: tds-build
+  cancel-in-progress: false
 jobs:
   fork-core:
     runs-on: ubuntu-latest
